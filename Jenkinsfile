@@ -1,32 +1,21 @@
-
 pipeline {
     agent any
 
-    environment {
-        AWS_DEFAULT_REGION = 'ap-south-1'
-        CLUSTER_NAME = 'EKS-1'
-    }
-
     stages {
-        stage('Configure EKS Access') {
+        stage('Deploy To Kubernetes') {
             steps {
-                sh '''
-                    aws eks update-kubeconfig \
-                      --name "$CLUSTER_NAME" \
-                      --region "$AWS_DEFAULT_REGION"
-
-                    echo "Checking Kubernetes context"
-                    kubectl config current-context
-
-                    echo "Checking EKS worker nodes"
-                    kubectl get nodes
-
-                    echo "Checking deployment permissions"
-                    kubectl auth can-i create deployments -n webapps
-
-                    echo "Checking service permissions"
-                    kubectl auth can-i create services -n webapps
-                '''
+                withKubeCredentials(kubectlCredentials: [[caCertificate: '', clusterName: 'EKS-1', contextName: '', credentialsId: 'k8-token', namespace: 'webapps', serverUrl: 'https://594AEAD6D157A1080693230A38CDDBD1.gr7.ap-south-1.eks.amazonaws.com']]) {
+                    sh "kubectl apply -f deployment-service.yml"
+                    
+                }
+            }
+        }
+        
+        stage('verify Deployment') {
+            steps {
+                withKubeCredentials(kubectlCredentials: [[caCertificate: '', clusterName: 'EKS-1', contextName: '', credentialsId: 'k8-token', namespace: 'webapps', serverUrl: 'https://594AEAD6D157A1080693230A38CDDBD1.gr7.ap-south-1.eks.amazonaws.com']]) {
+                    sh "kubectl get svc -n webapps"
+                }
             }
         }
     }
