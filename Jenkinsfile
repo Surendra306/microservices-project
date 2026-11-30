@@ -2,18 +2,30 @@
 pipeline {
     agent any
 
+    environment {
+        AWS_DEFAULT_REGION = 'ap-south-1'
+        CLUSTER_NAME = 'EKS-1'
+    }
+
     stages {
-        stage('Check Jenkins AWS Access') {
+        stage('Configure EKS Access') {
             steps {
                 sh '''
-                    echo "Checking Jenkins user"
-                    whoami
+                    aws eks update-kubeconfig \
+                      --name "$CLUSTER_NAME" \
+                      --region "$AWS_DEFAULT_REGION"
 
-                    echo "Checking AWS CLI"
-                    aws --version
+                    echo "Checking Kubernetes context"
+                    kubectl config current-context
 
-                    echo "Checking AWS identity"
-                    aws sts get-caller-identity
+                    echo "Checking EKS worker nodes"
+                    kubectl get nodes
+
+                    echo "Checking deployment permissions"
+                    kubectl auth can-i create deployments -n webapps
+
+                    echo "Checking service permissions"
+                    kubectl auth can-i create services -n webapps
                 '''
             }
         }
